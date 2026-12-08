@@ -77,7 +77,7 @@ La date affichée par `ls` (10 avril 2015) est la date de modification restauré
 | SHA-256 | `6393fe8dd4721190f240e22feeb769675b6194a70cabd5a415c2364686a9089c` |
 | ssdeep | `1536:8gVgsgm8VUWq8qt3jhOrpOlVPac2xK2uypKG4lvhGnyVUEom2OEKI:/avzbqTOrpOyc2xKZbcnyVUEof7KI` |
 
-![Empreintes MD5, SHA-1, SHA-256 et ssdeep (Kali/KVM)](<image copy 5.png>)
+![Empreintes MD5, SHA-1, SHA-256 et ssdeep (Kali/KVM)](figures/kali01_hashes.png)
 
 ### 3.2 Recherche sur VirusTotal (hypothèses de travail)
 
@@ -118,11 +118,11 @@ L'en-tête PE donne (figure 5) :
 
 ![Figure 5 - Date de compilation, point d'entrée et entropie par zone](figures/fig05_compilation_entropie.png)
 
-![rabin2 -I : informations générales (Kali/KVM)](<image copy.png>)
+![rabin2 -I : informations générales (Kali/KVM)](figures/kali02_rabin2_info.png)
 
-![rabin2 -H : Rich header et en-têtes (Kali/KVM)](<image copy 2.png>)
+![rabin2 -H : Rich header et en-têtes (Kali/KVM)](figures/kali03_rabin2_rich_header.png)
 
-![rabin2 -H : répertoires de données (Kali/KVM)](<image copy 3.png>)
+![rabin2 -H : répertoires de données (Kali/KVM)](figures/kali04_rabin2_data_dirs.png)
 
 ### 3.4 Métadonnées
 
@@ -147,7 +147,7 @@ Detect It Easy affiche pourtant un verdict global « packed » (entropie totale 
 
 ![Figure 7 - Sections de ocr.bin (pedump)](figures/fig07_sections_pedump.png)
 
-![rabin2 -e et -S : point d'entrée et sections (Kali/KVM)](<image copy 4.png>)
+![rabin2 -e et -S : point d'entrée et sections (Kali/KVM)](figures/kali05_rabin2_sections.png)
 
 La dernière section se termine à l'offset 0xB000 (45 056 octets), alors que le fichier en fait 96 535 : 51 479 octets sont ajoutés après les sections (overlay). Windows ne charge pas ces données en mémoire : pour s'en servir, un programme doit relire explicitement le fichier sur le disque.
 
@@ -161,7 +161,7 @@ L'overlay a été extrait dans `overlay.bin` (figure 8) avec `tail -c +45057 ocr
 
 ![Figure 8 - Overlay extrait : taille, entropie et SHA-256](figures/fig08_overlay_entropie.png)
 
-![Extraction et empreintes de l'overlay (Kali/KVM)](<image copy 6.png>)
+![Extraction et empreintes de l'overlay (Kali/KVM)](figures/kali06_overlay_extraction.png)
 
 L'examen de l'overlay avec `xxd -a` révèle une structure précise : une zone de zéros, puis un bloc encadré par deux délimiteurs identiques.
 
@@ -174,7 +174,7 @@ L'examen de l'overlay avec `xxd -a` révèle une structure précise : une zone d
 
 Ce format est celui des « crypters » VB6 : le programme relit son propre fichier et extrait ce qui se trouve entre les deux délimiteurs. Le contenu du bloc est analysé en section 6.2.
 
-![Structure de l'overlay : zéros, délimiteurs et bloc chiffré (Kali/KVM)](<image copy 10.png>)
+![Structure de l'overlay : zéros, délimiteurs et bloc chiffré (Kali/KVM)](figures/kali07_overlay_structure.png)
 
 ### 3.6 Chaînes de caractères
 
@@ -203,11 +203,11 @@ Le programme contient donc tout ce qu'il faut pour retrouver la charge utile dan
 
 ![Figure 9 - Début de l'overlay (zéros) et chaînes significatives](figures/fig09_overlay_chaines.png)
 
-![Premières chaînes ASCII (Kali/KVM)](<image copy 7.png>)
+![Premières chaînes ASCII (Kali/KVM)](figures/kali08_strings_ascii.png)
 
-![Recherche des DLL et des URL (Kali/KVM)](<image copy 8.png>)
+![Recherche des DLL et des URL (Kali/KVM)](figures/kali09_strings_dll_url.png)
 
-![Clé, délimiteur et API déclarées (Kali/KVM)](<image copy 11.png>)
+![Clé, délimiteur et API déclarées (Kali/KVM)](figures/kali10_key_delimiter_api.png)
 
 ### 3.7 Imports
 
@@ -776,9 +776,9 @@ La même clé appliquée à la fin du bloc (0xC8D0 - 0xC8FF) donne uniquement de
 
 Deux points ressortent. D'abord, un exécutable Windows sans aucune table d'imports doit retrouver lui-même les fonctions Windows qu'il utilise, typiquement en parcourant les modules chargés via le PEB et en comparant des empreintes (hash) de noms de fonctions. Ensuite, la section `.data` occupe à elle seule plus des deux tiers du fichier, alors que le code (`.text`) ne fait que 12,5 Ko : elle contient vraisemblablement des données chiffrées (configuration, liste des C2, chaînes, voire un module supplémentaire). Ces deux hypothèses sont examinées en section 6.3.
 
-![Type et informations générales de payload.bin (Kali/KVM)](<image copy 16.png>)
+![Type et informations générales de payload.bin (Kali/KVM)](figures/kali11_payload_info.png)
 
-![Sections et imports de payload.bin (Kali/KVM)](<image copy 15.png>)
+![Sections et imports de payload.bin (Kali/KVM)](figures/kali12_payload_sections_imports.png)
 
 **Shellcode chiffré de `RunPE` (`FUN_00404d00`).** Les 970 octets écrits par cette fonction forment un second niveau de chiffrement. Seuls le début et la fin sont en clair :
 
@@ -870,9 +870,9 @@ C'est exactement ce qu'a montré l'analyse dynamique : un second `ocr.exe` (PID 
 
 Avec l'absence totale d'imports, ces résultats montrent que la charge est elle-même protégée. Les noms d'API sont résolus à l'exécution (vraisemblablement par empreinte), et la configuration (C2, chaînes) est chiffrée dans `.data`. Pour retrouver ces éléments, il faut analyser le code de `.text` dans Ghidra, à partir du point d'entrée 0x401650.
 
-![Entropie par section et chaînes de payload.bin (Kali/KVM)](<image copy 17.png>)
+![Entropie par section et chaînes de payload.bin (Kali/KVM)](figures/kali13_payload_entropy.png)
 
-![Chaînes ASCII et UTF-16 de payload.bin (Kali/KVM)](<image copy 18.png>)
+![Chaînes ASCII et UTF-16 de payload.bin (Kali/KVM)](figures/kali14_payload_strings.png)
 
 **Analyse dans Ghidra.** `payload.bin` a été importé dans Ghidra, puis sa décompilation (`payload_decomp.c`) et son désassemblage (`payload_decomp.txt`) ont été exportés. Ces exports contiennent aussi les octets des données initialisées (`.data`), ce qui a permis de décoder statiquement les chaînes et les tables d'empreintes. Une copie renommée de la décompilation est fournie dans `payload_decomp_renomme.c`.
 
@@ -1075,11 +1075,11 @@ Stockées en binaire, dans un module compressé lui-même caché dans une charge
 
 **Conclusion sur le module.** Ce module est le cœur d'Emotet : il porte la configuration (liste des C2, modèle d'URL, User-Agent), la persistance (clé Run, nom de la copie) et les fonctions de communication (WinInet, chiffrement). Il est injecté dans `explorer.exe` par la charge, ce qui explique que les connexions vers les C2 se poursuivent après la fin des deux `ocr.exe` (section 4.4), et que la clé Run apparaisse après le second cliché Regshot (section 4.6). L'analyse de son code (protocole C2, chiffrement des requêtes, fonctions bancaires) dépasse le cadre de ce TP.
 
-![Sortie de decompresse_module.py : module 32 bits, chaînes déchiffrées (Kali/KVM)](<image copy 20.png>)
+![Sortie de decompresse_module.py : module 32 bits, chaînes déchiffrées (Kali/KVM)](figures/kali15_module32_strings.png)
 
-![Sortie de decompresse_module.py : liste des 11 C2 et module 64 bits (Kali/KVM)](<image copy 21.png>)
+![Sortie de decompresse_module.py : liste des 11 C2 et module 64 bits (Kali/KVM)](figures/kali16_module_c2_list.png)
 
-![Sortie de decompresse_module.py : chaînes et C2 du module 64 bits (Kali/KVM)](<image copy 22.png>)
+![Sortie de decompresse_module.py : chaînes et C2 du module 64 bits (Kali/KVM)](figures/kali17_module64_strings.png)
 
 ### 6.5 Synthèse du fonctionnement
 

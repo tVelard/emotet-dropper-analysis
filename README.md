@@ -1,64 +1,71 @@
-# Analyse du malware `ocr.bin` (Emotet, 2015)
+# Emotet dropper analysis (`ocr.bin`)
 
-Télécom Paris, 3e année, Forensics des systèmes et réseaux. Auteurs : Jérémy Giudicelli, Thomas Velard.
+Static, dynamic and reverse-engineering analysis of a 2015 Emotet dropper.
+Télécom Paris, 3rd year, *Forensics of systems and networks*. Authors: Jérémy Giudicelli, Thomas Velard.
 
-Analyse statique, dynamique et reverse engineering d'un dropper Emotet. Le rapport complet est dans [Rapport.md](Rapport.md) ([PDF](Rapport.pdf)), les slides de soutenance dans `Soutenance - Analyse du malware ocr.bin.pptx`.
+The full report (in French) is in [report/Rapport.md](report/Rapport.md) ([PDF](report/Rapport.pdf)).
 
-> ⚠️ Ce dépôt ne contient **aucun binaire malveillant** : uniquement le rapport, du pseudo-code décompilé (Ghidra) et des scripts qui transforment des octets sans rien exécuter. L'échantillon et les charges extraites sont restés dans les VM d'analyse.
+> ⚠️ This repository contains **no malicious binary**: only the report, Ghidra pseudo-code and scripts that transform bytes without executing anything. The sample and the extracted payloads never left the analysis VMs.
 
-## Démarche
+## Repository layout
+
+```
+report/
+  Rapport.md / .pdf         full technical report (methodology, analyses, IoCs, remediation)
+  Rapport-latex.pdf         LaTeX version of the report
+  figures/                  screenshots used by the report (figNN_* REMnux/Windows, kaliNN_* Kali)
+  figures/extra/            screenshots not used in the final report
+ghidra/
+  stage1-vb6-loader/        decompiled loader: raw export, renamed copy, disassembly listing
+  stage2-payload/           decompiled payload, incl. the decoy thread at 0x401220
+scripts/
+  dechiffre_overlay.py      stage 1 → 2: extracts and XOR-decrypts the overlay into payload.bin
+  decompresse_module.py     stage 2 → 3: LZNT1-decompresses the injected module, dumps C2 config
+slides/                     defense presentation
+```
+
+Scripts must be run **inside the analysis VM only**: `python3 -I scripts/dechiffre_overlay.py ocr.bin`.
+
+## Methodology
 
 ```mermaid
 flowchart LR
-    S["1. Analyse statique<br/>file, pedump, strings, capa, diec"] --> D["2. Analyse dynamique<br/>VM Windows 10 + Procmon, Regshot,<br/>INetSim, Wireshark"]
+    S["1. Static analysis<br/>file, pedump, strings, capa, diec"] --> D["2. Dynamic analysis<br/>Windows 10 VM + Procmon, Regshot,<br/>INetSim, Wireshark"]
     D --> R["3. Reverse engineering<br/>Ghidra, x32dbg + ScyllaHide"]
-    R --> I["4. IoCs + remédiation"]
-    R -. corrige .-> S
+    R --> I["4. IoCs + remediation"]
+    R -. corrects .-> S
 ```
 
-### Laboratoire isolé
+### Isolated lab
 
 ```mermaid
 flowchart LR
-    subgraph malnet["Réseau interne malnet (sans Internet)"]
-        W["VM victime Windows 10<br/>exécute ocr.exe"] -->|DNS + HTTP| X["VM REMnux 10.0.0.1<br/>passerelle, INetSim, Wireshark"]
+    subgraph malnet["Internal network malnet (no Internet)"]
+        W["Windows 10 victim VM<br/>runs ocr.exe"] -->|DNS + HTTP| X["REMnux VM 10.0.0.1<br/>gateway, INetSim, Wireshark"]
     end
-    H["Hôte"] -. dossiers partagés, USB,<br/>presse-papiers coupés .- malnet
+    H["Host"] -. shared folders, USB,<br/>clipboard disabled .- malnet
 ```
 
-## Chaîne d'infection reconstituée
+## Reconstructed infection chain
 
 ```mermaid
 flowchart TD
-    A["ocr.exe<br/>loader VB6, 96 Ko"] -->|"relit son fichier, extrait l'overlay<br/>entre 2 délimiteurs, XOR clé 32 chiffres"| B["payload.bin<br/>charge C, 50 Ko, sans imports"]
-    A -->|"process hollowing<br/>de sa propre copie (RunPE)"| B
-    B -->|leurre| L["Faux message d'erreur<br/>Adobe Reader"]
-    B -->|"SeDebugPrivilege +<br/>hook NtClose"| E["Module injecté dans explorer.exe<br/>LZNT1, en-têtes effacés"]
-    B -->|persistance| P["%LOCALAPPDATA%\{GUID}.exe<br/>+ clé HKCU\...\Run"]
-    E -->|"POST /hex/déc.php<br/>port 8080, toutes les 60 s"| C["11 serveurs C2"]
-    P -. au démarrage de session .-> A
+    A["ocr.exe<br/>VB6 loader, 96 KB"] -->|"reads its own file, extracts the overlay<br/>between 2 delimiters, XOR with 32-digit key"| B["payload.bin<br/>C payload, 50 KB, no imports"]
+    A -->|"process hollowing<br/>of its own copy (RunPE)"| B
+    B -->|decoy| L["Fake Adobe Reader<br/>error message"]
+    B -->|"SeDebugPrivilege +<br/>NtClose hook"| E["Module injected into explorer.exe<br/>LZNT1, headers wiped"]
+    B -->|persistence| P["%LOCALAPPDATA%\{GUID}.exe<br/>+ HKCU\...\Run key"]
+    E -->|"POST /hex/dec.php<br/>port 8080, every 60 s"| C["11 C2 servers"]
+    P -. at logon .-> A
 ```
 
-## Contenu
+## Key indicators
 
-| Fichier | Rôle |
-|---|---|
-| `Rapport.md` / `Rapport.pdf` | Rapport technique complet (méthodo, analyses, IoCs, remédiation) |
-| `figures/`, `image*.png` | Captures référencées par le rapport |
-| `dechiffre_overlay.py` | Étape 2 : extrait et déchiffre l'overlay de `ocr.bin` → `payload.bin` |
-| `decompresse_module.py` | Étape 3 : décompresse (LZNT1) le module injecté et extrait sa configuration C2 |
-| `*_decomp.c`, `*_decomp_renomme.c` | Pseudo-code Ghidra brut puis avec fonctions/variables renommées |
-| `ocr_listing.txt`, `payload_decomp.txt` | Listings désassemblés |
-
-Les scripts se lancent **dans la VM d'analyse uniquement** : `python3 -I dechiffre_overlay.py ocr.bin`.
-
-## Indicateurs principaux
-
-| Type | Valeur |
+| Type | Value |
 |---|---|
 | SHA-256 `ocr.bin` | `6393fe8dd4721190f240e22feeb769675b6194a70cabd5a415c2364686a9089c` |
-| SHA-256 charge déchiffrée | `d746baede2c747ba668d4a0e628d8af02850839e55986e7603330d273ae6cc98` |
-| Persistance | valeur `{GUID}` sous `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` |
-| Réseau | POST `/<hex>/<décimal>.php` sur le port 8080, User-Agent « Windows NT 7.1 » |
+| SHA-256 decrypted payload | `d746baede2c747ba668d4a0e628d8af02850839e55986e7603330d273ae6cc98` |
+| Persistence | `{GUID}` value under `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` |
+| Network | POST `/<hex>/<decimal>.php` on port 8080, User-Agent “Windows NT 7.1” |
 
-Liste complète (11 C2, clés XOR, empreintes des modules) : section 7 du rapport.
+Full list (11 C2s, XOR keys, module hashes): section 7 of the report.
